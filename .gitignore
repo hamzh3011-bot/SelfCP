@@ -1,0 +1,6 @@
+node_modules/
+school-platform/frontend/dist/
+school-platform/backend/data/
+__pycache__/
+*.pyc
+.DS_Store

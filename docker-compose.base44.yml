@@ -1,0 +1,72 @@
+name: hajieh-fatemeh-school
+
+services:
+  api:
+    build:
+      context: ./school-platform/backend
+    working_dir: /app
+    command: ["sh", "-ec", "exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"]
+    volumes:
+      - ./school-platform/backend:/app
+      - api-data:/app/data
+    environment:
+      - DATABASE_URL=sqlite:////app/data/school.db
+      - PYTHONUNBUFFERED=1
+      - BASE44_PREVIEW_MODE
+    env_file:
+      - ./.env.base44-defaults
+      - /run/base44/app.env
+    ports:
+      - "8000:8000"
+    restart: on-failure
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)\"",
+        ]
+      interval: 15s
+      timeout: 6s
+      retries: 6
+      start_period: 30s
+    labels:
+      base44.project: "سامانه آموزشی مدرسه"
+      base44.kind: api
+      base44.port: "8000"
+
+  web:
+    build:
+      context: ./school-platform/frontend
+    working_dir: /app
+    command: ["sh", "-ec", "npm ci --no-audit --no-fund && exec npm run dev"]
+    volumes:
+      - ./school-platform/frontend:/app
+      - web-node-modules:/app/node_modules
+    environment:
+      - API_PROXY_TARGET=http://api:8000
+      - __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
+      - BASE44_PREVIEW_MODE
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: on-failure
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 15s
+      timeout: 6s
+      retries: 8
+      start_period: 90s
+    labels:
+      base44.project: "سامانه آموزشی مدرسه"
+      base44.kind: web
+      base44.port: "3000"
+
+volumes:
+  api-data:
+  web-node-modules:
