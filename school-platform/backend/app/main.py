@@ -6,8 +6,28 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import SCHOOL_LEVEL, SCHOOL_NAME
 from .database import Base, SessionLocal, engine
-from .routers import auth, dashboard
+from .routers import (
+    announcements,
+    assistant,
+    assignments,
+    attendance,
+    auth,
+    classes,
+    dashboard,
+    grades,
+    live,
+    messages,
+    panels,
+    resources,
+    settings,
+    sms,
+    students,
+    subjects,
+    teachers,
+    tuition,
+)
 from .seed import seed_if_empty
+from .seed_extras import ensure_demo_links, seed_extras_if_empty
 
 
 @asynccontextmanager
@@ -16,6 +36,8 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         seed_if_empty(db)
+        seed_extras_if_empty(db)
+        ensure_demo_links(db)
     finally:
         db.close()
     yield
@@ -36,8 +58,27 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(auth.router, prefix="/api")
-app.include_router(dashboard.router, prefix="/api")
+for module in (
+    auth,
+    dashboard,
+    students,
+    teachers,
+    classes,
+    subjects,
+    grades,
+    attendance,
+    assignments,
+    announcements,
+    messages,
+    tuition,
+    sms,
+    live,
+    settings,
+    resources,
+    assistant,
+    panels,
+):
+    app.include_router(module.router, prefix="/api")
 
 
 @app.get("/api/health")

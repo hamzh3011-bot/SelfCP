@@ -57,7 +57,33 @@ curl -s http://localhost:8000/api/health
 - **Single origin:** the browser only talks to port 3000; Vite proxies `/api` to the API, so there is no CORS or cookie cross-site issue.
 - **`BASE44_PREVIEW_MODE`** is passed into both services but is not used to change application behaviour.
 
-## Roadmap (agreed staging)
+## Roadmap
 
-- **Stage 1 (built):** visual identity, login, app shell, admin dashboard, sidebar menus and routes for every planned section.
-- Stages 2–5 (students/teachers/classes/subjects, grades/attendance/assignments, teacher/student/parent panels, SMS/assistant/live class) are intentionally **not implemented**. Their routes render a "در دست ساخت" page naming the stage they belong to. Do not build them until the user asks.
+All planned stages are built:
+
+- **Stage 1:** visual identity, login, app shell, admin dashboard.
+- **Stage 2:** students, teachers, classes, subjects (CRUD + archives).
+- **Stage 3:** grades/report cards, attendance, assignments & exams, announcements.
+- **Stage 4:** teacher, student and parent panels (read/write scoped to the signed-in user).
+- **Stage 5:** SMS (simulated), offline smart assistant, live classroom (local camera), tuition, settings.
+
+### Section map
+
+| Area | Frontend | Backend router |
+| --- | --- | --- |
+| Students / teachers / classes / subjects | `pages/admin/*` | `students.py`, `teachers.py`, `classes.py`, `subjects.py` |
+| Grades, attendance, assignments | `components/GradesManager`, `AttendanceManager`, `AssignmentsManager` | `grades.py`, `attendance.py`, `assignments.py` |
+| Announcements, messages, SMS | `AdminAnnouncementsPage`, `MessagesView`, `AdminSmsPage` | `announcements.py`, `messages.py`, `sms.py` |
+| Tuition | `AdminTuitionPage`, `ParentTuitionPage` | `tuition.py`, `panels.py` |
+| Panels & schedules | `pages/teacher|student|parent/*` | `panels.py` |
+| Assistant, live, resources, settings | `AssistantChat`, `LivePage`, `LiveRoomPage`, `ResourcesManager` | `assistant.py`, `live.py`, `resources.py`, `settings.py` |
+
+## Implementation notes
+
+- **Seeding:** `seed.py` runs only when `users` is empty; `seed_extras_if_empty` fills the newer tables only when `timetable_slots` is empty, so an existing SQLite volume gains the new demo data on restart. `ensure_demo_links` keeps the demo teacher teaching the demo student's math class so teacher/student/parent panels and messages line up.
+- **Teacher scope:** `/api/classes`, `/api/subjects`, `/api/grades`, `/api/attendance` and `/api/assignments` automatically restrict a teacher to their own classes/subjects; admins see everything. The panels rely on this.
+- **Access control:** students and parents can only read their own linked student (`Student.user_id` / `Student.parent_user_id`). `common.can_view_student` guards report cards.
+- **Assistant:** `/api/assistant/chat` is a deterministic, data-aware rule engine (no external LLM/key). Replies pass through a Persian-digit formatter; keep sentence periods separate from the decimal separator `٫`.
+- **SMS** writes `sms_logs` rows only (no provider). **Live classroom** streams the local camera with `getUserMedia`; there is no media server, and class chat is local component state.
+- **Student codes** must be rendered with `toPersianDigits` (not `faNumber`, which inserts thousands separators).
+- **Tests/checks:** `docker compose -f docker-compose.base44.yml exec -T web npx tsc --noEmit` and `npm run build` (delete `frontend/dist` afterwards).
